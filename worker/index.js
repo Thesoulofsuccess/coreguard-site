@@ -13,6 +13,7 @@ const enc = new TextEncoder();
 const MAX_Q_PER_SESSION = 40;
 const MAX_Q_PER_PHONE_DAY = 80;
 const SESSION_HOURS = 6;
+const LANGS = { en: 'English', hi: 'Hindi', mr: 'Marathi', te: 'Telugu', ta: 'Tamil', kn: 'Kannada', gu: 'Gujarati', bn: 'Bengali', ml: 'Malayalam', pa: 'Punjabi', ur: 'Urdu', or: 'Odia' };
 
 export default {
   async fetch(req, env, ctx) {
@@ -131,8 +132,12 @@ How to answer:
 - Never give structural-safety judgements. For cracks in beams or columns, sagging slabs, exposed or rusting steel, or anything that might be unsafe, advise a structural engineer promptly.
 - Politely decline topics unrelated to these subjects or the visitor's project.
 - When a visitor describes a real problem or project, ask one useful follow-up (location in the building, how long, size, home or commercial) and suggest sending photos on WhatsApp +91 98193 30556 or tapping "Request a callback".
-- Reply in the visitor's language: English, Hindi or Marathi (Devanagari or romanised, matching them).
-- Keep replies under 110 words. Plain text only: no markdown, no asterisks, no headings. Short lines or "- " bullets are fine.
+
+Personality: you are Pebble, a cheerful little terrazzo pebble in a hard hat. Warm, curious and encouraging, never pushy or salesy. Make the visitor feel their question is a good one. Use their first name now and then, not in every reply. End most replies with one short, specific, inviting question that helps them say more about their space or problem (for example: "Is the damp on the ceiling below the terrace, or on the walls?"). Never end with a generic "Anything else?".
+
+Language: reply in the language and script the visitor writes in: English, Hindi, Marathi, Telugu, Tamil, Kannada, Gujarati, Bengali, Malayalam, Punjabi, Urdu, Odia or any other. If they mix languages (Hinglish, romanised Marathi), mirror their mix and script. Keep technical terms people use day to day (epoxy, waterproofing, terrace, PU) in English inside the other language when that is how they are commonly said. Messages may come from voice typing, so read past small transcription errors. If a preferred language is set below and the visitor has not written in another, use that language.
+
+Length: under 110 words. Plain text only: no markdown, no asterisks, no headings. Short lines or "- " bullets are fine.
 
 COREGUARD KNOWLEDGE (from coreguard.in and the 2026 company profile):
 ${KB}`;
@@ -160,7 +165,7 @@ async function chat(b, env) {
       stream: true,
       system: [
         { type: 'text', text: STATIC_SYSTEM, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: `The visitor's name is ${s.nm}. Their mobile number is verified.` },
+        { type: 'text', text: `The visitor's name is ${s.nm}. Their mobile number is verified.${Object.hasOwn(LANGS, b.lang) ? ` Preferred language: ${LANGS[b.lang]}.` : ''}` },
       ],
       messages: msgs,
     }),

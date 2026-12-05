@@ -20,6 +20,28 @@
     'What is microcement?',
     'Basement walls have white salt marks'
   ];
+  // sr: speech-recognition locale for the mic.
+  var LANGS = [
+    { c: '', n: 'Any language', sr: 'en-IN' }, { c: 'en', n: 'English', sr: 'en-IN' }, { c: 'hi', n: 'हिंदी', sr: 'hi-IN' },
+    { c: 'mr', n: 'मराठी', sr: 'mr-IN' }, { c: 'te', n: 'తెలుగు', sr: 'te-IN' }, { c: 'ta', n: 'தமிழ்', sr: 'ta-IN' },
+    { c: 'kn', n: 'ಕನ್ನಡ', sr: 'kn-IN' }, { c: 'gu', n: 'ગુજરાતી', sr: 'gu-IN' }, { c: 'bn', n: 'বাংলা', sr: 'bn-IN' },
+    { c: 'ml', n: 'മലയാളം', sr: 'ml-IN' }, { c: 'pa', n: 'ਪੰਜਾਬੀ', sr: 'pa-IN' }, { c: 'ur', n: 'اردو', sr: 'ur-IN' }
+  ];
+  // Greetings Pebble cycles through while waiting to be noticed: [headline, line].
+  var HOOK = {
+    '/building-protection.html': 'Seeing damp patches or leaks? I can help you understand why.',
+    '/designed-surfaces.html': 'Epoxy, microcement or terrazzo? Ask me which suits your space.',
+    '/permeable-surfaces.html': 'Wondering if a permeable driveway suits your site? Ask me.'
+  };
+  var GREETS = [
+    ['Namaste! I’m Pebble.', HOOK[location.pathname] || 'Planning a floor, fixing a leak or paving a path? Ask me.'],
+    ['नमस्ते!', 'मुझसे कुछ भी पूछिए।'],
+    ['नमस्कार!', 'मला काहीही विचारा.'],
+    ['నమస్కారం!', 'నన్ను ఏదైనా అడగండి.'],
+    ['வணக்கம்!', 'என்னிடம் எதையும் கேளுங்கள்.'],
+    ['Type or speak.', 'English, हिंदी, मराठी, తెలుగు and more. Tap me!']
+  ];
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var TAGS = [
     [/leak|seep|damp|waterproof|terrace|roof|bathroom|basement|podium|joint|monsoon|salt|efflorescence|parking deck|टपक|गळती|सीलन/i, 'Building protection'],
     [/floor|epoxy|\bpu\b|microcement|terrazzo|quartz|flake|polished|wall finish|showroom|tile/i, 'Designed surfaces'],
@@ -95,6 +117,16 @@
     '@keyframes pb-blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}' +
     '@keyframes pb-wave{0%,62%,100%{transform:rotate(0)}72%,90%{transform:rotate(-24deg)}81%{transform:rotate(14deg)}}' +
     '@keyframes pb-talk{to{transform:scaleY(2.3)}}' +
+    '#pebble .pb-hop svg{animation:pb-hop .9s cubic-bezier(.3,.7,.4,1)}' +
+    '@keyframes pb-hop{0%{transform:translateY(0) scale(1,1)}12%{transform:translateY(2px) scale(1.08,.9)}40%{transform:translateY(-26px) scale(.95,1.06) rotate(-4deg)}62%{transform:translateY(0) scale(1.06,.93)}78%{transform:translateY(-7px) scale(1,1) rotate(2deg)}100%{transform:translateY(0) scale(1,1)}}' +
+    '#pebble .pb-say{transition:opacity .25s}#pebble .pb-say.pb-fade{opacity:0}' +
+    '#pebble .pb-launch:hover svg{animation:pb-hop .9s cubic-bezier(.3,.7,.4,1)}' +
+    '#pebble .pb-lang{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--pl);flex:none;font-size:13px;color:var(--pm)}' +
+    '#pebble .pb-lang select{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--pk);background:transparent;border:0;border-bottom:1px solid var(--pl);padding:6px 0;border-radius:0;cursor:pointer}' +
+    '#pebble .pb-mic{width:48px;height:48px;flex:none;border:1px solid var(--pk);background:transparent;color:var(--pk);cursor:pointer;display:flex;align-items:center;justify-content:center}' +
+    '#pebble .pb-mic.pb-on{background:var(--pr);border-color:var(--pr);color:#fff;animation:pb-pulse 1.2s ease-in-out infinite}' +
+    '@keyframes pb-pulse{50%{box-shadow:0 0 0 6px rgba(214,59,37,.2)}}' +
+    '#pebble .pb-listen .pb-head svg{animation:pb-bob 1s ease-in-out infinite}' +
     '@media (max-width:700px){#pebble .pb-launch{bottom:68px;right:10px}#pebble .pb-launch svg{width:68px;height:80px}#pebble .pb-say{margin-bottom:52px;max-width:190px}' +
     '#pebble .pb-panel{inset:0;width:auto;height:auto;border:0;z-index:70}}' +
     '@media (prefers-reduced-motion:reduce){#pebble *{animation:none!important}}' +
@@ -108,8 +140,8 @@
   var launch = el('button', 'pb-launch'); launch.type = 'button';
   launch.setAttribute('aria-label', 'Open Pebble, the Coreguard assistant');
   var say = el('span', 'pb-say');
-  say.appendChild(el('b', null, 'Namaste! I’m Pebble.'));
-  say.appendChild(document.createTextNode('Questions about floors, leaks or outdoor surfaces? Ask me.'));
+  var sayB = el('b'), sayT = el('span');
+  say.appendChild(sayB); say.appendChild(sayT);
   var sayx = el('span', 'pb-sayx', '×'); sayx.setAttribute('role', 'button'); sayx.setAttribute('aria-label', 'Hide message');
   say.appendChild(sayx);
   launch.appendChild(say);
@@ -117,15 +149,29 @@
   root.appendChild(launch);
   say.style.display = 'none';
   var sayHidden = false; try { sayHidden = sessionStorage.getItem(KEY + '.say') === '0'; } catch (e) {}
-  if (!sayHidden && !st.open) setTimeout(function () { if (!st.open) say.style.display = ''; }, 3500);
-  sayx.addEventListener('click', function (e) { e.stopPropagation(); say.style.display = 'none'; try { sessionStorage.setItem(KEY + '.say', '0'); } catch (err) {} });
-  launch.addEventListener('click', function () { st.open = true; save(); render(); });
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var gi = 0, hops = 0, hopT = 0;
+  function greet(i) { sayB.textContent = GREETS[i][0]; sayT.textContent = ' ' + GREETS[i][1]; }
+  function hop() {
+    if (st.open) return;
+    if (!reduced) { launch.classList.remove('pb-hop'); void launch.offsetWidth; launch.classList.add('pb-hop'); }
+    if (!sayHidden) {
+      say.classList.add('pb-fade');
+      setTimeout(function () { greet(gi); gi = (gi + 1) % GREETS.length; say.style.display = ''; say.classList.remove('pb-fade'); }, hops ? 250 : 0);
+    }
+    hops++;
+    // Lively at first, then calmer: every 7s for the first round of greetings, then every 25s.
+    hopT = setTimeout(hop, hops < GREETS.length ? 7000 : 25000);
+  }
+  if (!st.open) hopT = setTimeout(hop, 2500);
+  sayx.addEventListener('click', function (e) { e.stopPropagation(); sayHidden = true; say.style.display = 'none'; try { sessionStorage.setItem(KEY + '.say', '0'); } catch (err) {} });
+  launch.addEventListener('click', function () { clearTimeout(hopT); st.open = true; save(); render(); });
 
   var panel = el('div', 'pb-panel'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Pebble, Coreguard assistant');
   root.appendChild(panel);
 
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.open) close(); });
-  function close() { st.open = false; save(); render(); launch.focus(); }
+  function close() { stopMic(); st.open = false; save(); render(); launch.focus(); clearTimeout(hopT); hopT = setTimeout(hop, 25000); }
 
   /* ---------- Firebase (loaded on first use) ---------- */
   function script(src) {
@@ -174,15 +220,28 @@
     head.appendChild(x);
     panel.appendChild(head);
 
+    var lb = el('label', 'pb-lang'); lb.appendChild(el('span', 'pb-mono', 'Talk in'));
+    var sel = el('select'); sel.setAttribute('aria-label', 'Language');
+    LANGS.forEach(function (L) { var o = el('option', null, L.n); o.value = L.c; if ((st.lang || '') === L.c) o.selected = true; sel.appendChild(o); });
+    sel.onchange = function () {
+      st.lang = sel.value; save();
+      if (st.step === 'chat') {
+        var L = langObj();
+        addMsg('n', L.c ? 'Pebble will reply in ' + L.n + '.' + (SR ? ' Tap the mic to speak.' : '') : 'Pebble will reply in whichever language you use.');
+      }
+    };
+    lb.appendChild(sel); panel.appendChild(lb);
+
     if (st.step === 'intro') renderIntro();
     else if (st.step === 'otp') renderOtp();
     else renderChat();
   }
+  function langObj() { for (var i = 0; i < LANGS.length; i++) if (LANGS[i].c === (st.lang || '')) return LANGS[i]; return LANGS[0]; }
   function mask(p) { p = String(p || '').replace(/^\+91/, ''); return p ? '+91 ' + p.slice(0, 2) + '••••••' + p.slice(-2) : ''; }
 
   function renderIntro() {
     var body = el('div', 'pb-body'); panel.appendChild(body);
-    body.appendChild(el('div', 'pb-m pb-b', 'Namaste! I’m Pebble, Coreguard’s assistant. Verify your mobile number and I’ll answer your questions about designed floors, waterproofing and permeable surfaces, plus general questions about leaks, damp and finishes.'));
+    body.appendChild(el('div', 'pb-m pb-b', 'Namaste! I’m Pebble, Coreguard’s assistant. Dreaming up a new floor? Worried about a leak or damp wall? Planning a driveway? Tell me about it.\n\nType or speak in English, हिंदी, मराठी, తెలుగు, தமிழ் or your own language. First, a quick one-time check of your mobile number.'));
     var f = el('form', 'pb-form'); f.noValidate = true;
     var l1 = el('label'); l1.appendChild(el('span', 'pb-mono', 'Your name'));
     var nm = el('input'); nm.type = 'text'; nm.autocomplete = 'name'; nm.value = st.name; nm.maxLength = 60; l1.appendChild(nm);
@@ -213,6 +272,7 @@
 
   function sendCode() {
     return firebaseReady().then(function (auth) {
+      auth.languageCode = st.lang || 'en'; // SMS text in the chosen language where Firebase supports it
       return auth.signInWithPhoneNumber('+91' + st.phone, getVerifier());
     }).then(function (c) { confirmation = c; resendAt = Date.now() + 30000; }, function (e) {
       try { if (verifier) { verifier.clear(); verifier = null; } } catch (x) {}
@@ -251,7 +311,7 @@
         busy = false;
         if (!r || !r.session) throw { pebble: r && r.error };
         st.session = r.session; st.vphone = r.phone; st.step = 'chat';
-        st.msgs = [{ r: 'b', t: 'Thanks, ' + st.name.split(' ')[0] + '! You’re verified. Ask me anything about Coreguard, or describe what you’re seeing and I’ll help you understand it.' }];
+        st.msgs = [{ r: 'b', t: 'Thanks, ' + st.name.split(' ')[0] + '! You’re all set. So, tell me: what’s going on with your space? A floor you’re imagining, a patch of damp that won’t go away, an outdoor area to redo? Describe it in your own words' + (SR ? ', or tap the mic and just talk.' : '.') }];
         save(); render();
         firebaseReady().then(function (auth) { auth.signOut(); });
       }).catch(function (e2) {
@@ -276,12 +336,57 @@
     var q = el('input'); q.type = 'text'; q.placeholder = 'Ask Pebble…'; q.setAttribute('aria-label', 'Your question'); q.maxLength = 1500; q.autocomplete = 'off';
     var s = el('button', 'pb-btn'); s.type = 'submit'; s.setAttribute('aria-label', 'Send');
     s.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-7 18-2.6-7.4z" fill="currentColor"/></svg>';
-    f.appendChild(q); f.appendChild(s); panel.appendChild(f);
+    f.appendChild(q);
+    if (SR) {
+      var mic = el('button', 'pb-mic'); mic.type = 'button'; mic.setAttribute('aria-label', 'Speak your question');
+      mic.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+      mic.onclick = function () { rec ? stopMic() : startMic(q, mic); };
+      f.appendChild(mic);
+    }
+    f.appendChild(s); panel.appendChild(f);
     panel.appendChild(el('div', 'pb-foot', 'Pebble can make mistakes. Final specifications come from a Coreguard site assessment.'));
-    f.onsubmit = function (e) { e.preventDefault(); var v = q.value.trim(); if (v) { q.value = ''; ask(v); } };
+    f.onsubmit = function (e) { e.preventDefault(); stopMic(); var v = q.value.trim(); if (v) { q.value = ''; ask(v); } };
     log.scrollTop = log.scrollHeight;
     setTimeout(function () { q.focus(); }, 30);
+    // A gentle nudge if the visitor opens the chat but doesn't start.
+    clearTimeout(nudgeT);
+    if (!st.qs.length && !st.nudged) nudgeT = setTimeout(function () {
+      if (st.qs.length || !st.open || st.step !== 'chat' || busy || q.value) return;
+      st.nudged = true;
+      addMsg('b', 'Not sure where to start? You could say something like “the wall behind my bathroom has damp patches” or “I want a seamless floor for my living room”. Any language is fine.');
+      save();
+    }, 20000);
   }
+
+  /* ---------- voice input (Chrome, Edge, Android, Safari) ---------- */
+  var rec = null, nudgeT = 0;
+  function startMic(input, btn) {
+    try {
+      rec = new SR();
+      rec.lang = langObj().sr; rec.interimResults = true; rec.continuous = false;
+      var base = input.value ? input.value.trim() + ' ' : '', finalText = '';
+      rec.onresult = function (e) {
+        var interim = '';
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
+        }
+        input.value = base + finalText + interim;
+      };
+      rec.onerror = function (e) {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') addMsg('n', 'Microphone access is blocked. Allow it in your browser, or type instead.');
+        else if (e.error === 'no-speech') addMsg('n', 'I didn’t catch that. Tap the mic and try again.');
+      };
+      rec.onend = function () {
+        btn.classList.remove('pb-on'); panel.classList.remove('pb-listen'); rec = null;
+        var v = input.value.trim();
+        if (finalText && v) { input.value = ''; ask(v); }
+      };
+      rec.start();
+      btn.classList.add('pb-on'); panel.classList.add('pb-listen');
+      if (!st.lang && !st.micTip) { st.micTip = true; save(); addMsg('n', 'Listening in English. To speak another language, choose it in “Talk in” above.'); }
+    } catch (err) { rec = null; addMsg('n', 'Voice input isn’t available in this browser. Please type instead.'); }
+  }
+  function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
   function logEl() { return panel.querySelector('.pb-body'); }
   function addMsg(r, t) {
     var m = { r: r, t: t }; st.msgs.push(m);
@@ -298,7 +403,7 @@
     var history = st.msgs.filter(function (m) { return m.r === 'u' || m.r === 'b'; }).slice(1).map(function (m) { return { role: m.r === 'u' ? 'user' : 'assistant', content: m.t }; });
     var b = addMsg('b', '…');
     panel.classList.add('pb-talk');
-    fetch('/api/pebble/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: st.session, messages: history }) })
+    fetch('/api/pebble/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: st.session, messages: history, lang: st.lang || '' }) })
       .then(function (r) {
         if (r.status === 401) throw { kind: 'session' };
         if (r.status === 429) throw { kind: 'limit' };
