@@ -5,8 +5,8 @@
 window.PEBBLE_CONFIG = {
   firebase: {
     apiKey: '',
-    authDomain: '',
-    projectId: '',
+    authDomain: 'coreguard-pebble.firebaseapp.com',
+    projectId: 'coreguard-pebble',
     appId: ''
   }
 };

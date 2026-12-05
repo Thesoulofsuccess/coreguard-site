@@ -10,7 +10,7 @@
   },
   "vars": {
     // Firebase console > Project settings > Project ID
-    "FIREBASE_PROJECT_ID": "",
+    "FIREBASE_PROJECT_ID": "coreguard-pebble",
     "MODEL": "claude-haiku-5-5",
     "ALLOWED_HOSTS": "coreguard.in,www.coreguard.in"
   }
