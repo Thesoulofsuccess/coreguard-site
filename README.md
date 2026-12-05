@@ -26,3 +26,9 @@ Each page carries a pre-rendered HTML copy of its content (`<div id="ssr">`), so
 - Only list finish categories Coreguard supplies and executes.
 - Build-ups are illustrative until approved by the technical team.
 - Privacy notice: legal review.
+
+## Pebble (website assistant)
+- `public/pebble/` — the widget, loaded on every page; hidden until `pebble-config.js` is filled in
+- `worker/` — Cloudflare Worker for `/api/pebble/*` (phone check, Claude answers, leads); the site itself is still served from `public/`
+- After changing page content, run `node scripts/build-kb.mjs` so Pebble's knowledge matches the site
+- Setup and go-live steps: `docs/PEBBLE-SETUP.md`
